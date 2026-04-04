@@ -312,20 +312,6 @@ export function ConverterForm({
           </div>
         )}
 
-        {/* Result */}
-        {status === 'done' && result && (
-          <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-4 py-3">
-            <div className="text-sm">
-              <p className="font-medium">{result.filename}</p>
-              <p className="text-muted-foreground">{formatBytes(result.data.byteLength)}</p>
-            </div>
-            <Button onClick={onDownload} size="sm" className="gap-1.5">
-              <Download size={14} />
-              Download
-            </Button>
-          </div>
-        )}
-
         {/* Convert Button */}
         <Button
           onClick={handleConvert}

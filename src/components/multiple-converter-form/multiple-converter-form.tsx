@@ -145,7 +145,6 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
     <Card className={CONVERTER_CARD_SHELL}>
       <CardHeader>
         <CardTitle className={CONVERTER_MODE_ALIGN_TITLE}>
-          <Files size={22} className="text-muted-foreground shrink-0" aria-hidden />
           Convert multiple {typeLabel}
         </CardTitle>
         <CardDescription className={CONVERTER_MODE_ALIGN_DESC}>
