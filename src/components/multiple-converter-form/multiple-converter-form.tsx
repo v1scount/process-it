@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Files, Trash2, Upload, X, Download, Loader2, CheckCircle2, AlertCircle, Package, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
+import { COMPRESS_OPTIONS, type CompressLevel } from '@/lib/conversion/compress';
 import {
   CONVERTER_CARD_SHELL,
   CONVERTER_MODE_ALIGN_DESC,
@@ -35,6 +36,7 @@ function fileKey(file: File): string {
 export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [outputFormat, setOutputFormat] = useState<string>('');
+  const [compressLevel, setCompressLevel] = useState<CompressLevel>('none');
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -120,7 +122,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
 
   const handleConvertAll = async () => {
     if (files.length === 0 || !outputFormat) return;
-    await convertAll(files, outputFormat);
+    await convertAll(files, outputFormat, compressLevel);
   };
 
   const handleDownloadAll = async () => {
@@ -288,23 +290,50 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
           </div>
         )}
 
-        <div>
-          <Label htmlFor="batch-output-format" className="mb-3 block min-h-5 text-sm font-medium">
-            Output format
-            <span className="sr-only"> (applies to all files)</span>
-          </Label>
-          <Select value={outputFormat} onValueChange={setOutputFormat} disabled={isBusy}>
-            <SelectTrigger id="batch-output-format">
-              <SelectValue placeholder="Choose output format…" />
-            </SelectTrigger>
-            <SelectContent>
-              {formats.map((format) => (
-                <SelectItem key={format.value} value={format.value}>
-                  {format.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-5">
+          <div className="min-w-0">
+            <Label htmlFor="batch-output-format" className="mb-3 block min-h-5 text-sm font-medium">
+              Output format
+              <span className="sr-only"> (applies to all files)</span>
+            </Label>
+            <Select value={outputFormat} onValueChange={setOutputFormat} disabled={isBusy}>
+              <SelectTrigger id="batch-output-format" className="w-full">
+                <SelectValue placeholder="Choose output format…" />
+              </SelectTrigger>
+              <SelectContent>
+                {formats.map((format) => (
+                  <SelectItem key={format.value} value={format.value}>
+                    {format.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0">
+            <Label htmlFor="batch-compress-level" className="mb-3 block min-h-5 text-sm font-medium">
+              Compression
+              <span className="sr-only"> (applies to all files)</span>
+            </Label>
+            <Select
+              value={compressLevel}
+              onValueChange={(v) => setCompressLevel(v as CompressLevel)}
+              disabled={isBusy}
+            >
+              <SelectTrigger id="batch-compress-level" className="w-full" aria-describedby="batch-compress-level-desc">
+                <SelectValue placeholder="Compression preset…" />
+              </SelectTrigger>
+              <SelectContent>
+                {COMPRESS_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} title={opt.hint}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="batch-compress-level-desc" className="mt-2 text-xs text-muted-foreground text-pretty">
+              Same preset for every file in this batch.
+            </p>
+          </div>
         </div>
 
         {/* Overall Progress Bar */}

@@ -2,9 +2,10 @@ import { useState, useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
+import type { CompressLevel } from '@/lib/conversion/compress';
 
 export interface UseImageConverterReturn {
-  convert: (file: File, outputFormat: string) => Promise<void>;
+  convert: (file: File, outputFormat: string, compressLevel?: CompressLevel) => Promise<void>;
   result: ConversionResult | null;
   status: ConversionStatus;
   error: string | null;
@@ -24,7 +25,7 @@ export function useImageConverter(
   const [error, setError] = useState<string | null>(null);
 
   const convert = useCallback(
-    async (file: File, outputFormat: string) => {
+    async (file: File, outputFormat: string, compressLevel: CompressLevel = 'none') => {
       setResult(null);
       setError(null);
       setStatus('loading-ffmpeg');
@@ -40,7 +41,7 @@ export function useImageConverter(
       setStatus('converting');
 
       try {
-        const converted = await convertImage(ffmpeg, file, outputFormat);
+        const converted = await convertImage(ffmpeg, file, outputFormat, compressLevel);
         setResult(converted);
         setStatus('done');
       } catch (err) {
@@ -49,7 +50,7 @@ export function useImageConverter(
         setStatus('error');
       }
     },
-    [ffmpeg, load],
+    [ffmpeg, load], // compressLevel is a primitive captured per call, not a dep
   );
 
   const reset = useCallback(() => {

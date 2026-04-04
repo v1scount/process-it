@@ -3,6 +3,7 @@ import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertVideo } from '@/lib/ffmpeg/video-convert';
 import { convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
+import type { CompressLevel } from '@/lib/conversion/compress';
 
 export interface FileConversionState {
   file: File;
@@ -13,7 +14,7 @@ export interface FileConversionState {
 }
 
 export interface UseMultipleConverterReturn {
-  convertAll: (files: File[], outputFormat: string) => Promise<void>;
+  convertAll: (files: File[], outputFormat: string, compressLevel?: CompressLevel) => Promise<void>;
   fileStates: Map<string, FileConversionState>;
   overallStatus: ConversionStatus;
   overallProgress: number;
@@ -58,7 +59,7 @@ export function useMultipleConverter(
   );
 
   const convertAll = useCallback(
-    async (files: File[], outputFormat: string) => {
+    async (files: File[], outputFormat: string, compressLevel: CompressLevel = 'none') => {
       setIsCancelled(false);
       setOverallStatus('loading-ffmpeg');
 
@@ -105,15 +106,14 @@ export function useMultipleConverter(
           let result: ConversionResult;
           
           if (type === 'image') {
-            result = await convertImage(ffmpeg, file, outputFormat);
-            // Simulate progress for images (they convert quickly)
+            result = await convertImage(ffmpeg, file, outputFormat, compressLevel);
             updateFileState(key, { progress: { ratio: 1 } });
           } else {
             result = await convertVideo(ffmpeg, file, outputFormat, (progress) => {
               if (!isCancelled) {
                 updateFileState(key, { progress });
               }
-            });
+            }, compressLevel);
           }
 
           if (!isCancelled) {
