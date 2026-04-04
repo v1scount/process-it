@@ -32,6 +32,7 @@
   "build": {
     "appId": "com.processit.app",
     "productName": "Process It",
+    "publish": null,
     "directories": {
       "output": "release"
     },
