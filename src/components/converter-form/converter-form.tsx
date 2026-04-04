@@ -12,6 +12,16 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Download, AlertCircle, Loader2, X } from 'lucide-react';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
+import {
+  CONVERTER_CARD_SHELL,
+  CONVERTER_MODE_ALIGN_DESC,
+  CONVERTER_MODE_ALIGN_TITLE,
+  FORMAT_OPTIONS,
+  STATUS_LABELS,
+  getAcceptAttribute,
+  fileMatchesMediaType,
+  formatBytes,
+} from './utils';
 
 interface ConverterFormProps {
   type: 'audio' | 'image' | 'video';
@@ -22,73 +32,6 @@ interface ConverterFormProps {
   result: ConversionResult | null;
   error: string | null;
   onReset: () => void;
-}
-
-const FORMAT_OPTIONS = {
-  audio: [
-    { value: 'mp3', label: 'MP3' },
-    { value: 'wav', label: 'WAV' },
-    { value: 'aac', label: 'AAC' },
-    { value: 'flac', label: 'FLAC' },
-    { value: 'ogg', label: 'OGG' },
-  ],
-  image: [
-    { value: 'jpg', label: 'JPG' },
-    { value: 'png', label: 'PNG' },
-    { value: 'webp', label: 'WebP' },
-    { value: 'gif', label: 'GIF' },
-    { value: 'bmp', label: 'BMP' },
-    { value: 'tiff', label: 'TIFF' },
-    { value: 'avif', label: 'AVIF' },
-  ],
-  video: [
-    { value: 'mp4', label: 'MP4' },
-    { value: 'webm', label: 'WebM' },
-    { value: 'avi', label: 'AVI' },
-    { value: 'mov', label: 'MOV' },
-    { value: 'mkv', label: 'MKV' },
-    { value: 'gif', label: 'GIF' },
-  ],
-};
-
-const STATUS_LABELS: Partial<Record<ConversionStatus, string>> = {
-  'loading-ffmpeg': 'Loading FFmpeg engine…',
-  converting: 'Converting…',
-};
-
-function getAcceptAttribute(type: string): string {
-  switch (type) {
-    case 'audio':
-      return 'audio/*';
-    case 'image':
-      return 'image/*';
-    case 'video':
-      return 'video/*';
-    default:
-      return '*/*';
-  }
-}
-
-/** MIME + extension fallback (drops do not use the file input’s accept filter). */
-const MEDIA_EXTENSIONS: Record<'audio' | 'image' | 'video', readonly string[]> = {
-  audio: ['mp3', 'wav', 'aac', 'flac', 'ogg', 'm4a', 'wma', 'opus', 'aiff', 'aif', 'weba'],
-  image: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tiff', 'tif', 'avif', 'heic', 'heif', 'svg'],
-  video: ['mp4', 'webm', 'avi', 'mov', 'mkv', 'm4v', 'wmv', 'flv', 'mpeg', 'mpg', 'ogv', '3gp'],
-};
-
-function fileMatchesMediaType(file: File, mediaType: 'audio' | 'image' | 'video'): boolean {
-  const prefix = `${mediaType}/`;
-  if (file.type.startsWith(prefix)) return true;
-  const dot = file.name.lastIndexOf('.');
-  if (dot < 0) return false;
-  const ext = file.name.slice(dot + 1).toLowerCase();
-  return MEDIA_EXTENSIONS[mediaType].includes(ext);
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function ConverterForm({
@@ -167,10 +110,10 @@ export function ConverterForm({
     progress && progress.ratio >= 0 ? Math.round(progress.ratio * 100) : null;
 
   return (
-    <Card className="w-full max-w-2xl">
+    <Card className={CONVERTER_CARD_SHELL}>
       <CardHeader>
-        <CardTitle>Convert {typeLabel}</CardTitle>
-        <CardDescription>
+        <CardTitle className={CONVERTER_MODE_ALIGN_TITLE}>Convert {typeLabel}</CardTitle>
+        <CardDescription className={CONVERTER_MODE_ALIGN_DESC}>
           Select a file and choose the output format to begin conversion
         </CardDescription>
       </CardHeader>
@@ -178,7 +121,7 @@ export function ConverterForm({
 
         {/* File Upload */}
         <div>
-          <Label className="mb-3 block text-sm font-medium">Select File</Label>
+          <Label className="mb-3 block min-h-5 text-sm font-medium">Select file</Label>
           <input
             ref={fileInputRef}
             type="file"
@@ -249,8 +192,8 @@ export function ConverterForm({
 
         {/* Format Selector */}
         <div>
-          <Label htmlFor="output-format" className="mb-3 block text-sm font-medium">
-            Output Format
+          <Label htmlFor="output-format" className="mb-3 block min-h-5 text-sm font-medium">
+            Output format
           </Label>
           <Select
             value={outputFormat}
@@ -321,23 +264,17 @@ export function ConverterForm({
           {isBusy ? STATUS_LABELS[status] : 'Convert'}
         </Button>
 
-        {/* Download Button — hidden until conversion is done */}
-        <div
-          className={`overflow-hidden transition-all duration-500 ease-in-out ${
-            status === 'done' && result ? 'max-h-20 opacity-100' : 'max-h-0 opacity-0'
-          }`}
-        >
+        {status === 'done' && result && (
           <Button
             onClick={onDownload}
             variant="outline"
             className="w-full gap-2"
             size="lg"
-            tabIndex={status === 'done' ? 0 : -1}
           >
             <Download size={16} />
-            Download {result?.filename}
+            Download {result.filename}
           </Button>
-        </div>
+        )}
       </CardContent>
     </Card>
   );

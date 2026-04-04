@@ -24,8 +24,9 @@ export async function convertVideo(
   onProgress?: (progress: ConversionProgress) => void,
 ): Promise<ConversionResult> {
   const inputExt = file.name.split('.').pop() ?? 'bin';
-  const inputName = `input.${inputExt}`;
-  const outputName = `output.${outputFormat}`;
+  const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const inputName = `input_${uniqueId}.${inputExt}`;
+  const outputName = `output_${uniqueId}.${outputFormat}`;
 
   const progressHandler = onProgress
     ? ({ progress, time }: { progress: number; time: number }) => {

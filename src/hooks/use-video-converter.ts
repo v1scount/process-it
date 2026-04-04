@@ -50,6 +50,7 @@ export function useVideoConverter(
         setStatus('done');
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Conversion failed';
+        console.error(err);
         setError(message);
         setStatus('error');
       }

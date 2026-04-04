@@ -23,8 +23,9 @@ export async function convertImage(
   outputFormat: string,
 ): Promise<ConversionResult> {
   const inputExt = file.name.split('.').pop() ?? 'bin';
-  const inputName = `input.${inputExt}`;
-  const outputName = `output.${outputFormat}`;
+  const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const inputName = `input_${uniqueId}.${inputExt}`;
+  const outputName = `output_${uniqueId}.${outputFormat}`;
 
   await ffmpeg.writeFile(inputName, await fetchFile(file));
   await ffmpeg.exec(['-i', inputName, outputName]);
