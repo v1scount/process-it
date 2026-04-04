@@ -15,7 +15,7 @@ export function ConverterMain() {
   const [activeTab, setActiveTab] = useState<'audio' | 'image' | 'video'>('image');
   const [conversionMode, setConversionMode] = useState<ConversionMode>('single');
 
-  const { ffmpeg, load } = useFFmpeg();
+  const { ffmpeg, load, logs, loadError } = useFFmpeg();
   const { download } = useFileDownload();
 
   const imageConverter = useImageConverter(ffmpeg, load);
@@ -79,6 +79,8 @@ export function ConverterMain() {
             result={active.result}
             error={active.error}
             onReset={active.reset}
+            engineLogs={logs}
+            engineError={loadError}
           />
         ) : (
           <MultipleConverterForm key={`${activeTab}-multiple`} type={activeTab} />
