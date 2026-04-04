@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Music, Image, Video } from 'lucide-react';
+import { ChevronLeft, Music, Image, Video, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+export type SidebarTab = 'audio' | 'image' | 'video' | 'settings';
+
 interface ConverterSidebarProps {
-  activeTab: 'audio' | 'image' | 'video';
-  onTabChange: (tab: 'audio' | 'image' | 'video') => void;
+  activeTab: SidebarTab;
+  onTabChange: (tab: SidebarTab) => void;
 }
 
 export function ConverterSidebar({ activeTab, onTabChange }: ConverterSidebarProps) {
-  const tabs = [
-    { id: 'audio' as const, label: 'Audio', icon: Music },
-    { id: 'image' as const, label: 'Image', icon: Image },
-    { id: 'video' as const, label: 'Video', icon: Video },
-  ];
-
   const [collapsed, setCollapsed] = useState(false);
+
+  const mainTabs: { id: SidebarTab; label: string; icon: React.ElementType }[] = [
+    { id: 'audio', label: 'Audio', icon: Music },
+    { id: 'image', label: 'Image', icon: Image },
+    { id: 'video', label: 'Video', icon: Video },
+  ];
 
   return (
     <div
@@ -23,6 +25,7 @@ export function ConverterSidebar({ activeTab, onTabChange }: ConverterSidebarPro
         collapsed ? 'w-20' : 'w-56'
       )}
     >
+      {/* Collapse toggle */}
       <div className="px-4 flex items-center w-full">
         <button
           type="button"
@@ -46,8 +49,9 @@ export function ConverterSidebar({ activeTab, onTabChange }: ConverterSidebarPro
         </button>
       </div>
 
-      <div className="flex flex-col items-stretch gap-6 py-4 px-4 w-full">
-        {tabs.map((tab) => {
+      {/* Main navigation tabs */}
+      <div className="flex flex-col items-stretch gap-6 py-4 px-4 w-full flex-1">
+        {mainTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
 
@@ -67,7 +71,6 @@ export function ConverterSidebar({ activeTab, onTabChange }: ConverterSidebarPro
               aria-label={tab.label}
             >
               <Icon size={24} />
-
               <span
                 className={cn(
                   'whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-200',
@@ -79,6 +82,33 @@ export function ConverterSidebar({ activeTab, onTabChange }: ConverterSidebarPro
             </button>
           );
         })}
+      </div>
+
+      {/* Settings at the bottom */}
+      <div className="px-4 w-full">
+        <button
+          type="button"
+          onClick={() => onTabChange('settings')}
+          className={cn(
+            'p-3 rounded-lg transition-colors duration-200 flex items-center w-full',
+            collapsed ? 'justify-center gap-0' : 'justify-start gap-3',
+            activeTab === 'settings'
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-transparent text-muted-foreground hover:text-foreground hover:bg-accent'
+          )}
+          title="Settings"
+          aria-label="Settings"
+        >
+          <Settings size={24} />
+          <span
+            className={cn(
+              'whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-200',
+              collapsed ? 'max-w-0 opacity-0' : 'max-w-[10rem] opacity-100'
+            )}
+          >
+            Settings
+          </span>
+        </button>
       </div>
     </div>
   );
