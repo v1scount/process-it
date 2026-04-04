@@ -26,7 +26,7 @@ import {
 interface ConverterFormProps {
   type: 'audio' | 'image' | 'video';
   onConvert: (file: File, outputFormat: string) => void;
-  onDownload: () => void;
+  onDownload: () => void | Promise<void>;
   status: ConversionStatus;
   progress?: ConversionProgress;
   result: ConversionResult | null;
@@ -324,7 +324,7 @@ export function ConverterForm({
 
         {status === 'done' && result && (
           <Button
-            onClick={onDownload}
+            onClick={() => void onDownload()}
             variant="outline"
             className="w-full gap-2"
             size="lg"
