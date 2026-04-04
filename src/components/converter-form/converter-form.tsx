@@ -357,15 +357,33 @@ export function ConverterForm({
         </Button>
 
         {status === 'done' && result && (
-          <Button
-            onClick={() => void onDownload()}
-            variant="outline"
-            className="w-full gap-2"
-            size="lg"
-          >
-            <Download size={16} />
-            Download {result.filename}
-          </Button>
+          <div className="flex w-full gap-2">
+            <Button
+              type="button"
+              onClick={() => void onDownload()}
+              variant="outline"
+              className="min-w-0 flex-1 gap-2 h-11"
+              size="lg"
+            >
+              <Download size={16} className="shrink-0" />
+              <span className="truncate text-left">
+                Download {result.filename}{' '}
+                <span className="text-muted-foreground font-normal">
+                  ({formatBytes(result.data.byteLength)})
+                </span>
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive"
+              onClick={onReset}
+              aria-label="Remove converted file and start over"
+            >
+              <X size={16} />
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>
