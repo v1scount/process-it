@@ -1,8 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
 import type { CompressLevel } from '@/lib/conversion/compress';
+import { useAppStore } from '@/store';
 
 export interface UseImageConverterReturn {
   convert: (file: File, outputFormat: string, compressLevel?: CompressLevel) => Promise<void>;
@@ -20,44 +21,39 @@ export function useImageConverter(
   ffmpeg: FFmpeg,
   load: () => Promise<void>,
 ): UseImageConverterReturn {
-  const [result, setResult] = useState<ConversionResult | null>(null);
-  const [status, setStatus] = useState<ConversionStatus>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const result = useAppStore((s) => s.singleImage.result);
+  const status = useAppStore((s) => s.singleImage.status);
+  const error = useAppStore((s) => s.singleImage.error);
+  const patchSingle = useAppStore((s) => s.patchSingle);
+  const resetSingle = useAppStore((s) => s.resetSingle);
 
   const convert = useCallback(
     async (file: File, outputFormat: string, compressLevel: CompressLevel = 'none') => {
-      setResult(null);
-      setError(null);
-      setStatus('loading-ffmpeg');
+      patchSingle('image', { result: null, error: null, status: 'loading-ffmpeg' });
 
       try {
         await load();
       } catch {
-        setError('Failed to load FFmpeg');
-        setStatus('error');
+        patchSingle('image', { error: 'Failed to load FFmpeg', status: 'error' });
         return;
       }
 
-      setStatus('converting');
+      patchSingle('image', { status: 'converting' });
 
       try {
         const converted = await convertImage(ffmpeg, file, outputFormat, compressLevel);
-        setResult(converted);
-        setStatus('done');
+        patchSingle('image', { result: converted, status: 'done' });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Conversion failed';
-        setError(message);
-        setStatus('error');
+        patchSingle('image', { error: message, status: 'error' });
       }
     },
-    [ffmpeg, load], // compressLevel is a primitive captured per call, not a dep
+    [ffmpeg, load, patchSingle],
   );
 
   const reset = useCallback(() => {
-    setResult(null);
-    setStatus('idle');
-    setError(null);
-  }, []);
+    resetSingle('image');
+  }, [resetSingle]);
 
   return { convert, result, status, error, reset };
 }

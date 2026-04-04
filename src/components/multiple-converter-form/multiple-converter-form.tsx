@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Files, Trash2, Upload, X, Download, Loader2, CheckCircle2, AlertCircle, Package, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
+import { Trash2, Upload, X, Download, Loader2, CheckCircle2, AlertCircle, Package, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
 import { COMPRESS_OPTIONS, type CompressLevel } from '@/lib/conversion/compress';
 import {
   CONVERTER_CARD_SHELL,
@@ -24,24 +24,38 @@ import {
 import { useFFmpeg } from '@/hooks/use-ffmpeg';
 import { useMultipleConverter } from '@/hooks/use-multiple-converter';
 import { downloadAsZip, downloadFile } from '@/lib/utils/batch-download';
+import { useAppStore } from '@/store';
+import { batchFileKey, type BatchMediaKind } from '@/store/slices/conversionSlice';
 
 export interface MultipleConverterFormProps {
   type: 'audio' | 'image' | 'video';
 }
 
-function fileKey(file: File): string {
-  return `${file.name}-${file.size}-${file.lastModified}`;
+function batchStoreKey(t: MultipleConverterFormProps['type']): 'batchAudio' | 'batchImage' | 'batchVideo' {
+  if (t === 'image') return 'batchImage';
+  if (t === 'audio') return 'batchAudio';
+  return 'batchVideo';
 }
 
 export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [outputFormat, setOutputFormat] = useState<string>('');
-  const [compressLevel, setCompressLevel] = useState<CompressLevel>('none');
+  const batchKind = type as BatchMediaKind;
+  const bKey = batchStoreKey(type);
+
+  const files = useAppStore((s) => s[bKey].files);
+  const outputFormat = useAppStore((s) => s[bKey].outputFormat);
+  const compressLevel = useAppStore((s) => s[bKey].compressLevel);
+  const addBatchFiles = useAppStore((s) => s.addBatchFiles);
+  const removeBatchFileAt = useAppStore((s) => s.removeBatchFileAt);
+  const clearBatch = useAppStore((s) => s.clearBatch);
+  const setBatchOutputFormat = useAppStore((s) => s.setBatchOutputFormat);
+  const setBatchCompressLevel = useAppStore((s) => s.setBatchCompressLevel);
+
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { ffmpeg, load, logs: engineLogs, loadError: engineError } = useFFmpeg();
-  const { convertAll, fileStates, overallStatus, overallProgress, reset: resetConverter } = useMultipleConverter(ffmpeg, load, type);
+  const { convertAll, fileStates, overallStatus, overallProgress, reset: resetBatchResults } =
+    useMultipleConverter(ffmpeg, load, type);
   const [logsOpen, setLogsOpen] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
@@ -60,18 +74,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   const addFiles = (incoming: FileList | File[]) => {
     const list = Array.from(incoming).filter((f) => fileMatchesMediaType(f, type));
     if (list.length === 0) return;
-    setFiles((prev) => {
-      const seen = new Set(prev.map(fileKey));
-      const next = [...prev];
-      for (const f of list) {
-        const k = fileKey(f);
-        if (!seen.has(k)) {
-          seen.add(k);
-          next.push(f);
-        }
-      }
-      return next;
-    });
+    addBatchFiles(batchKind, list);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -81,13 +84,12 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   };
 
   const handleRemoveAt = (index: number) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    removeBatchFileAt(batchKind, index);
   };
 
   const handleClearAll = () => {
-    setFiles([]);
+    clearBatch(batchKind);
     if (fileInputRef.current) fileInputRef.current.value = '';
-    resetConverter();
   };
 
   const handleDragEnter = (e: React.DragEvent) => {
@@ -122,7 +124,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
 
   const handleConvertAll = async () => {
     if (files.length === 0 || !outputFormat) return;
-    await convertAll(files, outputFormat, compressLevel);
+    await convertAll();
   };
 
   const handleDownloadAll = async () => {
@@ -142,6 +144,22 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   const completedCount = Array.from(fileStates.values()).filter((s) => s.status === 'done').length;
   const errorCount = Array.from(fileStates.values()).filter((s) => s.status === 'error').length;
   const hasResults = completedCount > 0;
+
+  const completedOutputBytes = useMemo(() => {
+    let sum = 0;
+    for (const s of fileStates.values()) {
+      if (s.status === 'done' && s.result) sum += s.result.data.byteLength;
+    }
+    return sum;
+  }, [fileStates]);
+
+  const loneDoneResult = useMemo(() => {
+    if (completedCount !== 1) return null;
+    for (const s of fileStates.values()) {
+      if (s.status === 'done' && s.result) return s.result;
+    }
+    return null;
+  }, [fileStates, completedCount]);
 
   return (
     <Card className={CONVERTER_CARD_SHELL}>
@@ -236,7 +254,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
               aria-label="Selected files"
             >
               {files.map((file, index) => {
-                const key = fileKey(file);
+                const key = batchFileKey(file);
                 const state = fileStates.get(key);
                 const progress = state?.progress.ratio ?? 0;
                 const progressPercent = progress >= 0 ? Math.round(progress * 100) : 0;
@@ -296,7 +314,11 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
               Output format
               <span className="sr-only"> (applies to all files)</span>
             </Label>
-            <Select value={outputFormat} onValueChange={setOutputFormat} disabled={isBusy}>
+            <Select
+              value={outputFormat}
+              onValueChange={(v) => setBatchOutputFormat(batchKind, v)}
+              disabled={isBusy}
+            >
               <SelectTrigger id="batch-output-format" className="w-full">
                 <SelectValue placeholder="Choose output format…" />
               </SelectTrigger>
@@ -316,7 +338,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
             </Label>
             <Select
               value={compressLevel}
-              onValueChange={(v) => setCompressLevel(v as CompressLevel)}
+              onValueChange={(v) => setBatchCompressLevel(batchKind, v as CompressLevel)}
               disabled={isBusy}
             >
               <SelectTrigger id="batch-compress-level" className="w-full" aria-describedby="batch-compress-level-desc">
@@ -440,16 +462,44 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
 
         {/* Download Button */}
         {hasResults && !isBusy && (
-          <Button
-            type="button"
-            onClick={handleDownloadAll}
-            variant="outline"
-            className="w-full gap-2"
-            size="lg"
-          >
-            <Download size={16} />
-            Download {completedCount === 1 ? 'file' : `all ${completedCount} files as ZIP`}
-          </Button>
+          <div className="flex w-full gap-2">
+            <Button
+              type="button"
+              onClick={() => void handleDownloadAll()}
+              variant="outline"
+              className="min-w-0 flex-1 gap-2 h-11"
+              size="lg"
+            >
+              <Download size={16} className="shrink-0" />
+              <span className="truncate text-left">
+                {loneDoneResult ? (
+                  <>
+                    Download {loneDoneResult.filename}{' '}
+                    <span className="text-muted-foreground font-normal">
+                      ({formatBytes(completedOutputBytes)})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Download all {completedCount} files as ZIP{' '}
+                    <span className="text-muted-foreground font-normal">
+                      ({formatBytes(completedOutputBytes)})
+                    </span>
+                  </>
+                )}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive"
+              onClick={resetBatchResults}
+              aria-label="Clear conversion results"
+            >
+              <X size={16} />
+            </Button>
+          </div>
         )}
       </CardContent>
     </Card>

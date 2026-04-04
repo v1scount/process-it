@@ -5,13 +5,18 @@ import {
   createSettingsSlice,
   type SettingsSlice,
 } from './slices/settingsSlice';
+import {
+  createConversionSlice,
+  type ConversionSlice,
+} from './slices/conversionSlice';
 
-export type AppStore = SettingsSlice;
+export type AppStore = SettingsSlice & ConversionSlice;
 
 export const useAppStore = create<AppStore>()(
   persist(
     (set) => ({
       ...createSettingsSlice(set as Parameters<typeof createSettingsSlice>[0]),
+      ...createConversionSlice(set as Parameters<typeof createConversionSlice>[0]),
     }),
     {
       name: 'process-it-settings',

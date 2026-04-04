@@ -33,8 +33,6 @@ export function ConverterMain() {
 
   const handleModeChange = (mode: ConversionMode) => {
     setConversionMode(mode);
-    imageConverter.reset();
-    videoConverter.reset();
   };
 
   const converterTab = activeTab as ConverterTab;
