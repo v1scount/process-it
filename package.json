@@ -22,7 +22,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "copy-ffmpeg": "node -e \"const fs=require('fs');const src='node_modules/@ffmpeg/core-mt/dist/esm';const dst='public/ffmpeg';fs.mkdirSync(dst,{recursive:true});['ffmpeg-core.js','ffmpeg-core.wasm','ffmpeg-core.worker.js'].forEach(f=>fs.copyFileSync(src+'/'+f,dst+'/'+f));console.log('FFmpeg MT core copied to public/ffmpeg/');const src2='node_modules/@ffmpeg/core/dist/esm';const dst2='public/ffmpeg-st';fs.mkdirSync(dst2,{recursive:true});['ffmpeg-core.js','ffmpeg-core.wasm'].forEach(f=>fs.copyFileSync(src2+'/'+f,dst2+'/'+f));console.log('FFmpeg ST core copied to public/ffmpeg-st/')\"",
-    "electron:dev": "vite",
+    "electron:dev": "vite --mode electron",
     "electron:build": "bun run copy-ffmpeg && vite build && electron-builder",
     "electron:build:linux": "bun run copy-ffmpeg && vite build && electron-builder --linux",
     "electron:build:win": "bun run copy-ffmpeg && vite build && electron-builder --win"
