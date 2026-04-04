@@ -12,6 +12,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Download, AlertCircle, Loader2, X, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
+import { COMPRESS_OPTIONS, type CompressLevel } from '@/lib/conversion/compress';
 import {
   CONVERTER_CARD_SHELL,
   CONVERTER_MODE_ALIGN_DESC,
@@ -25,7 +26,7 @@ import {
 
 interface ConverterFormProps {
   type: 'audio' | 'image' | 'video';
-  onConvert: (file: File, outputFormat: string) => void;
+  onConvert: (file: File, outputFormat: string, compressLevel: CompressLevel) => void;
   onDownload: () => void | Promise<void>;
   status: ConversionStatus;
   progress?: ConversionProgress;
@@ -50,6 +51,7 @@ export function ConverterForm({
 }: ConverterFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [outputFormat, setOutputFormat] = useState<string>('');
+  const [compressLevel, setCompressLevel] = useState<CompressLevel>('none');
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +116,7 @@ export function ConverterForm({
 
   const handleConvert = () => {
     if (selectedFile && outputFormat) {
-      onConvert(selectedFile, outputFormat);
+      onConvert(selectedFile, outputFormat, compressLevel);
     }
   };
 
@@ -202,27 +204,59 @@ export function ConverterForm({
           </div>
         </div>
 
-        {/* Format Selector */}
-        <div>
-          <Label htmlFor="output-format" className="mb-3 block min-h-5 text-sm font-medium">
-            Output format
-          </Label>
-          <Select
-            value={outputFormat}
-            onValueChange={(v) => { setOutputFormat(v); onReset(); }}
-            disabled={isBusy}
-          >
-            <SelectTrigger id="output-format">
-              <SelectValue placeholder="Choose output format…" />
-            </SelectTrigger>
-            <SelectContent>
-              {formats.map((format) => (
-                <SelectItem key={format.value} value={format.value}>
-                  {format.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Format + compression */}
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-5">
+          <div className="min-w-0">
+            <Label htmlFor="output-format" className="mb-3 block min-h-5 text-sm font-medium">
+              Output format
+            </Label>
+            <Select
+              value={outputFormat}
+              onValueChange={(v) => {
+                setOutputFormat(v);
+                onReset();
+              }}
+              disabled={isBusy}
+            >
+              <SelectTrigger id="output-format" className="w-full">
+                <SelectValue placeholder="Choose output format…" />
+              </SelectTrigger>
+              <SelectContent>
+                {formats.map((format) => (
+                  <SelectItem key={format.value} value={format.value}>
+                    {format.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0">
+            <Label htmlFor="compress-level" className="mb-3 block min-h-5 text-sm font-medium">
+              Compression
+            </Label>
+            <Select
+              value={compressLevel}
+              onValueChange={(v) => {
+                setCompressLevel(v as CompressLevel);
+                onReset();
+              }}
+              disabled={isBusy}
+            >
+              <SelectTrigger id="compress-level" className="w-full" aria-describedby="compress-level-desc">
+                <SelectValue placeholder="Compression preset…" />
+              </SelectTrigger>
+              <SelectContent>
+                {COMPRESS_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value} title={opt.hint}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="compress-level-desc" className="mt-2 text-xs text-muted-foreground text-pretty">
+              Preset for output size vs quality. Applied when you convert.
+            </p>
+          </div>
         </div>
 
         {/* Progress Bar */}

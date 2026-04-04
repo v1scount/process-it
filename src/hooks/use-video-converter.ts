@@ -2,9 +2,10 @@ import { useState, useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertVideo } from '@/lib/ffmpeg/video-convert';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
+import type { CompressLevel } from '@/lib/conversion/compress';
 
 export interface UseVideoConverterReturn {
-  convert: (file: File, outputFormat: string) => Promise<void>;
+  convert: (file: File, outputFormat: string, compressLevel?: CompressLevel) => Promise<void>;
   result: ConversionResult | null;
   status: ConversionStatus;
   progress: ConversionProgress;
@@ -26,7 +27,7 @@ export function useVideoConverter(
   const [error, setError] = useState<string | null>(null);
 
   const convert = useCallback(
-    async (file: File, outputFormat: string) => {
+    async (file: File, outputFormat: string, compressLevel: CompressLevel = 'none') => {
       setResult(null);
       setError(null);
       setProgress({ ratio: 0 });
@@ -45,7 +46,7 @@ export function useVideoConverter(
       try {
         const converted = await convertVideo(ffmpeg, file, outputFormat, (p) => {
           setProgress(p);
-        });
+        }, compressLevel);
         setResult(converted);
         setStatus('done');
       } catch (err) {

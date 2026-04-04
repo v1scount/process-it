@@ -1,6 +1,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import type { ConversionResult } from './types';
+import { type CompressLevel, getImageCompressArgs } from '@/lib/conversion/compress';
 
 const MIME_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -21,14 +22,17 @@ export async function convertImage(
   ffmpeg: FFmpeg,
   file: File,
   outputFormat: string,
+  compressLevel: CompressLevel = 'none',
 ): Promise<ConversionResult> {
   const inputExt = file.name.split('.').pop() ?? 'bin';
   const uniqueId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   const inputName = `input_${uniqueId}.${inputExt}`;
   const outputName = `output_${uniqueId}.${outputFormat}`;
 
+  const compressArgs = getImageCompressArgs(compressLevel, outputFormat);
+
   await ffmpeg.writeFile(inputName, await fetchFile(file));
-  await ffmpeg.exec(['-i', inputName, outputName]);
+  await ffmpeg.exec(['-i', inputName, ...compressArgs, outputName]);
 
   const data = (await ffmpeg.readFile(outputName)) as Uint8Array;
 
