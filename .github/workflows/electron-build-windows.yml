@@ -28,6 +28,9 @@ jobs:
         env:
           # Avoid OOM on large Vite/Electron bundles in CI
           NODE_OPTIONS: --max-old-space-size=6144
+          # electron-builder reads process.env.GH_TOKEN; repo secrets/vars are not injected unless passed here.
+          # Built-in token is enough for builds; use secrets.GH_TOKEN if you add GitHub publish later.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
