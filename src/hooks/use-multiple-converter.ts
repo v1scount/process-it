@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertVideo } from '@/lib/ffmpeg/video-convert';
-import { convertImage } from '@/lib/ffmpeg/image-convert';
+import { canUseBrowserImagePipeline, convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
 import type { CompressLevel } from '@/lib/conversion/compress';
 import { useAppStore } from '@/store';
@@ -67,7 +67,11 @@ export function useMultipleConverter(
     if (files.length === 0 || !outputFormat) return;
 
     setBatchCancelRequested(type, false);
-    setBatchOverallStatus(type, 'loading-ffmpeg');
+
+    const skipFfmpegLoad =
+      type === 'image' && files.every((f) => canUseBrowserImagePipeline(f, outputFormat));
+
+    setBatchOverallStatus(type, skipFfmpegLoad ? 'converting' : 'loading-ffmpeg');
 
     const initialEntries: Record<string, FileConversionState> = {};
     for (const file of files) {
@@ -82,18 +86,20 @@ export function useMultipleConverter(
     }
     setBatchEntries(type, initialEntries);
 
-    try {
-      await load();
-    } catch {
-      setBatchOverallStatus(type, 'error');
-      for (const file of files) {
-        const key = batchFileKey(file);
-        updateBatchEntry(type, key, {
-          status: 'error',
-          error: 'Failed to load FFmpeg',
-        });
+    if (!skipFfmpegLoad) {
+      try {
+        await load();
+      } catch {
+        setBatchOverallStatus(type, 'error');
+        for (const file of files) {
+          const key = batchFileKey(file);
+          updateBatchEntry(type, key, {
+            status: 'error',
+            error: 'Failed to load FFmpeg',
+          });
+        }
+        return;
       }
-      return;
     }
 
     setBatchOverallStatus(type, 'converting');
@@ -112,7 +118,11 @@ export function useMultipleConverter(
         let result: ConversionResult;
 
         if (type === 'image') {
-          result = await convertImage(ffmpeg, file, outputFormat, compressLevel);
+          result = await convertImage(ffmpeg, file, outputFormat, compressLevel, (progress) => {
+            if (!useAppStore.getState()[bKey].cancelRequested) {
+              updateBatchEntry(type, key, { progress });
+            }
+          });
           updateBatchEntry(type, key, { progress: { ratio: 1 } });
         } else {
           result = await convertVideo(ffmpeg, file, outputFormat, (progress) => {

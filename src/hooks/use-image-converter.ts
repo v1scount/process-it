@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { convertImage } from '@/lib/ffmpeg/image-convert';
+import { canUseBrowserImagePipeline, convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
 import type { CompressLevel } from '@/lib/conversion/compress';
 import { useAppStore } from '@/store';
@@ -29,16 +29,22 @@ export function useImageConverter(
 
   const convert = useCallback(
     async (file: File, outputFormat: string, compressLevel: CompressLevel = 'none') => {
-      patchSingle('image', { result: null, error: null, status: 'loading-ffmpeg' });
+      const skipFfmpeg = canUseBrowserImagePipeline(file, outputFormat);
+      patchSingle('image', {
+        result: null,
+        error: null,
+        status: skipFfmpeg ? 'converting' : 'loading-ffmpeg',
+      });
 
-      try {
-        await load();
-      } catch {
-        patchSingle('image', { error: 'Failed to load FFmpeg', status: 'error' });
-        return;
+      if (!skipFfmpeg) {
+        try {
+          await load();
+        } catch {
+          patchSingle('image', { error: 'Failed to load FFmpeg', status: 'error' });
+          return;
+        }
+        patchSingle('image', { status: 'converting' });
       }
-
-      patchSingle('image', { status: 'converting' });
 
       try {
         const converted = await convertImage(ffmpeg, file, outputFormat, compressLevel);
