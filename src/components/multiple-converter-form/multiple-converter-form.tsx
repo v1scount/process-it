@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Files, Trash2, Upload, X, Download, Loader2, CheckCircle2, AlertCircle, Package } from 'lucide-react';
+import { Files, Trash2, Upload, X, Download, Loader2, CheckCircle2, AlertCircle, Package, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
 import {
   CONVERTER_CARD_SHELL,
   CONVERTER_MODE_ALIGN_DESC,
@@ -38,8 +38,16 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { ffmpeg, load } = useFFmpeg();
+  const { ffmpeg, load, logs: engineLogs, loadError: engineError } = useFFmpeg();
   const { convertAll, fileStates, overallStatus, overallProgress, reset: resetConverter } = useMultipleConverter(ffmpeg, load, type);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const logsEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (logsOpen) {
+      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [engineLogs, logsOpen]);
 
   const formats = FORMAT_OPTIONS[type];
   const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
@@ -306,8 +314,8 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 size={14} className="animate-spin" />
               <span>
-                {overallStatus === 'loading-ffmpeg' 
-                  ? 'Loading FFmpeg engine…' 
+                {overallStatus === 'loading-ffmpeg'
+                  ? 'Loading FFmpeg engine…'
                   : `Converting ${completedCount} of ${files.length} files…`}
               </span>
               <span className="ml-auto font-mono">{Math.round(overallProgress * 100)}%</span>
@@ -317,6 +325,66 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
                 className="h-full bg-primary rounded-full transition-all duration-300"
                 style={{ width: `${Math.round(overallProgress * 100)}%` }}
               />
+            </div>
+            {overallStatus === 'loading-ffmpeg' && (
+              <div className="rounded-lg border border-border overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setLogsOpen((o) => !o)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+                >
+                  <Terminal size={12} />
+                  <span className="font-mono flex-1 text-left truncate">
+                    {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : 'Waiting for engine…'}
+                  </span>
+                  {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                {logsOpen && (
+                  <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
+                    {engineLogs.length === 0 ? (
+                      <p className="text-muted-foreground italic">No logs yet…</p>
+                    ) : (
+                      engineLogs.map((line, i) => (
+                        <div key={i} className="leading-relaxed">{line}</div>
+                      ))
+                    )}
+                    <div ref={logsEndRef} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Engine load error shown outside the isBusy block so it persists after failure */}
+        {engineError && !isBusy && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 overflow-hidden">
+            <div className="p-3">
+              <div className="flex items-start gap-2 text-sm text-destructive">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                <span className="font-medium">FFmpeg engine failed to load</span>
+              </div>
+            </div>
+            <div className="rounded-lg border border-border overflow-hidden mx-3 mb-3">
+              <button
+                type="button"
+                onClick={() => setLogsOpen((o) => !o)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+              >
+                <Terminal size={12} />
+                <span className="font-mono flex-1 text-left truncate">
+                  {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : engineError}
+                </span>
+                {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+              {logsOpen && (
+                <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
+                  {engineLogs.map((line, i) => (
+                    <div key={i} className={line.includes('FAILED') ? 'text-red-400' : 'leading-relaxed'}>{line}</div>
+                  ))}
+                  <div ref={logsEndRef} />
+                </div>
+              )}
             </div>
           </div>
         )}

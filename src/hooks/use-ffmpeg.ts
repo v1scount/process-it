@@ -36,12 +36,15 @@ export function useFFmpeg(): UseFFmpegReturn {
 
     try {
       await loadFFmpeg(ffmpeg, (message) => {
-        setLogs((prev) => [...prev.slice(-100), message]);
+        setLogs((prev) => [...prev.slice(-200), message]);
       });
       setIsLoaded(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load FFmpeg';
+      const message = err instanceof Error
+        ? `${err.message}${err.stack ? `\n${err.stack}` : ''}`
+        : String(err);
       setLoadError(message);
+      // Keep logs — they are shown in the error UI to diagnose what went wrong.
     } finally {
       setIsLoading(false);
     }

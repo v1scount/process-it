@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Download, AlertCircle, Loader2, X } from 'lucide-react';
+import { Upload, Download, AlertCircle, Loader2, X, ChevronDown, ChevronUp, Terminal } from 'lucide-react';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
 import {
   CONVERTER_CARD_SHELL,
@@ -32,6 +32,8 @@ interface ConverterFormProps {
   result: ConversionResult | null;
   error: string | null;
   onReset: () => void;
+  engineLogs?: string[];
+  engineError?: string | null;
 }
 
 export function ConverterForm({
@@ -43,11 +45,21 @@ export function ConverterForm({
   result,
   error,
   onReset,
+  engineLogs = [],
+  engineError,
 }: ConverterFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [outputFormat, setOutputFormat] = useState<string>('');
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const logsEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (logsOpen) {
+      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [engineLogs, logsOpen]);
 
   const formats = FORMAT_OPTIONS[type];
   const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
@@ -229,10 +241,70 @@ export function ConverterForm({
                 style={{ width: progressPercent !== null ? `${progressPercent}%` : '100%' }}
               />
             </div>
+            {status === 'loading-ffmpeg' && (
+              <div className="rounded-lg border border-border overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setLogsOpen((o) => !o)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+                >
+                  <Terminal size={12} />
+                  <span className="font-mono flex-1 text-left truncate">
+                    {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : 'Waiting for engine…'}
+                  </span>
+                  {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                {logsOpen && (
+                  <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
+                    {engineLogs.length === 0 ? (
+                      <p className="text-muted-foreground italic">No logs yet…</p>
+                    ) : (
+                      engineLogs.map((line, i) => (
+                        <div key={i} className="leading-relaxed">{line}</div>
+                      ))
+                    )}
+                    <div ref={logsEndRef} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Error */}
+        {/* Engine load error */}
+        {engineError && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 overflow-hidden">
+            <div className="p-3 space-y-1">
+              <div className="flex items-start gap-2 text-sm text-destructive">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                <span className="font-medium">FFmpeg engine failed to load</span>
+              </div>
+            </div>
+            <div className="rounded-lg border border-border overflow-hidden mx-3 mb-3">
+              <button
+                type="button"
+                onClick={() => setLogsOpen((o) => !o)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+              >
+                <Terminal size={12} />
+                <span className="font-mono flex-1 text-left truncate">
+                  {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : engineError}
+                </span>
+                {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+              {logsOpen && (
+                <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
+                  {engineLogs.map((line, i) => (
+                    <div key={i} className={line.includes('FAILED') ? 'text-red-400' : 'leading-relaxed'}>{line}</div>
+                  ))}
+                  <div ref={logsEndRef} />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Conversion error */}
         {status === 'error' && error && (
           <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle size={16} className="mt-0.5 shrink-0" />

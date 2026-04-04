@@ -1,15 +1,75 @@
 {
-  "name": "media-converter",
+  "name": "process-it",
+  "productName": "Process It",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Client-side media converter powered by FFmpeg.wasm",
+  "author": {
+    "name": "rodrigovellido",
+    "email": "rodrigovellido@users.noreply.github.com"
+  },
+  "email": "rodrigovellido@gmail.com",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rodrigovellido/process-it.git"
+  },
   "type": "module",
+  "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "copy-ffmpeg": "node -e \"const fs=require('fs');const src='node_modules/@ffmpeg/core-mt/dist/esm';const dst='public/ffmpeg';fs.mkdirSync(dst,{recursive:true});['ffmpeg-core.js','ffmpeg-core.wasm','ffmpeg-core.worker.js'].forEach(f=>fs.copyFileSync(src+'/'+f,dst+'/'+f));console.log('FFmpeg MT core copied to public/ffmpeg/');const src2='node_modules/@ffmpeg/core/dist/esm';const dst2='public/ffmpeg-st';fs.mkdirSync(dst2,{recursive:true});['ffmpeg-core.js','ffmpeg-core.wasm'].forEach(f=>fs.copyFileSync(src2+'/'+f,dst2+'/'+f));console.log('FFmpeg ST core copied to public/ffmpeg-st/')\"",
+    "electron:dev": "vite --mode electron",
+    "electron:build": "bun run copy-ffmpeg && vite build && electron-builder",
+    "electron:build:linux": "bun run copy-ffmpeg && vite build && electron-builder --linux",
+    "electron:build:win": "bun run copy-ffmpeg && vite build && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.processit.app",
+    "productName": "Process It",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        },
+        {
+          "target": "rpm",
+          "arch": ["x64"]
+        }
+      ],
+      "category": "Utility",
+      "icon": "public/favicon.svg"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "public/favicon.svg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
     "@ffmpeg/core-mt": "^0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
@@ -48,11 +108,15 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "electron": "^41.1.1",
+    "electron-builder": "^26.8.1",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "typescript": "^6.0.2",
-    "vite": "^8.0.1"
+    "vite": "^8.0.1",
+    "vite-plugin-electron": "^0.29.1",
+    "vite-plugin-electron-renderer": "^0.14.6"
   }
 }
