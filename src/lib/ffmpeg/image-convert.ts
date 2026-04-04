@@ -1,7 +1,11 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
-import type { ConversionResult } from './types';
+import type { ConversionProgress, ConversionResult } from './types';
 import { type CompressLevel, getImageCompressArgs } from '@/lib/conversion/compress';
+import {
+  canUseBrowserImagePipeline,
+  convertImageInBrowser,
+} from '@/lib/image/browser-image-convert';
 
 const MIME_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -14,11 +18,12 @@ const MIME_TYPES: Record<string, string> = {
   avif: 'image/avif',
 };
 
+export { canUseBrowserImagePipeline, supportsBrowserImageOutput } from '@/lib/image/browser-image-convert';
+
 /**
- * Converts an image File to the specified output format using FFmpeg.
- * The caller is responsible for ensuring FFmpeg is already loaded.
+ * Converts an image with FFmpeg. Caller must ensure FFmpeg is loaded.
  */
-export async function convertImage(
+async function convertImageWithFFmpeg(
   ffmpeg: FFmpeg,
   file: File,
   outputFormat: string,
@@ -40,10 +45,28 @@ export async function convertImage(
   await ffmpeg.deleteFile(outputName);
 
   const baseName = file.name.replace(/\.[^.]+$/, '');
+  const fmtKey = outputFormat.toLowerCase();
 
   return {
     data,
-    filename: `${baseName}.${outputFormat}`,
-    mimeType: MIME_TYPES[outputFormat] ?? 'application/octet-stream',
+    filename: `${baseName}.${fmtKey === 'jpeg' ? 'jpg' : outputFormat}`,
+    mimeType: MIME_TYPES[fmtKey] ?? 'application/octet-stream',
   };
+}
+
+/**
+ * Converts an image: browser-image-compression for JPG/PNG/WebP when the input is canvas-friendly;
+ * otherwise FFmpeg (caller must load FFmpeg first when needed).
+ */
+export async function convertImage(
+  ffmpeg: FFmpeg,
+  file: File,
+  outputFormat: string,
+  compressLevel: CompressLevel = 'none',
+  onProgress?: (progress: ConversionProgress) => void,
+): Promise<ConversionResult> {
+  if (canUseBrowserImagePipeline(file, outputFormat)) {
+    return convertImageInBrowser(file, outputFormat, compressLevel, onProgress);
+  }
+  return convertImageWithFFmpeg(ffmpeg, file, outputFormat, compressLevel);
 }
