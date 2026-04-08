@@ -9,6 +9,7 @@ import { useFFmpeg } from '@/hooks/use-ffmpeg';
 import { useImageConverter } from '@/hooks/use-image-converter';
 import { useVideoConverter } from '@/hooks/use-video-converter';
 import { useFileDownload } from '@/hooks/use-file-download';
+import { isNativeFfmpegAvailable } from '@/lib/ffmpeg/native-ffmpeg';
 
 type ConversionMode = 'single' | 'multiple';
 type ConverterTab = 'audio' | 'image' | 'video';
@@ -37,7 +38,16 @@ export function ConverterMain() {
 
   const converterTab = activeTab as ConverterTab;
   const active = converterTab === 'image' ? imageConverter : videoConverter;
-  const activeProgress = converterTab === 'video' ? videoConverter.progress : undefined;
+  const activeProgress =
+    converterTab === 'image'
+      ? imageConverter.progress
+      : converterTab === 'video' || converterTab === 'audio'
+        ? videoConverter.progress
+        : undefined;
+  const nativeMedia = isNativeFfmpegAvailable();
+  const wasmBackendForTab =
+    (converterTab === 'image' && !nativeMedia) ||
+    ((converterTab === 'video' || converterTab === 'audio') && !nativeMedia);
 
   const isSettings = activeTab === 'settings';
 
@@ -82,14 +92,17 @@ export function ConverterMain() {
               key={`${activeTab}-single`}
               type={converterTab}
               onConvert={active.convert}
-              onDownload={() => active.result && download(active.result)}
+              onDownload={() => {
+                if (active.result) void download(active.result);
+              }}
               status={active.status}
               progress={activeProgress}
               result={active.result}
               error={active.error}
               onReset={active.reset}
-              engineLogs={logs}
-              engineError={loadError}
+              engineLogs={wasmBackendForTab ? logs : []}
+              engineError={wasmBackendForTab ? loadError : null}
+              mediaConversionBackend={nativeMedia ? 'native' : 'wasm'}
             />
           ) : (
             <MultipleConverterForm key={`${activeTab}-multiple`} type={converterTab} />

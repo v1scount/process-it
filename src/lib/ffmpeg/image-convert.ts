@@ -6,6 +6,10 @@ import {
   canUseBrowserImagePipeline,
   convertImageInBrowser,
 } from '@/lib/image/browser-image-convert';
+import {
+  convertImageWithNativeFfmpeg,
+  isNativeFfmpegAvailable,
+} from '@/lib/ffmpeg/native-ffmpeg';
 
 const MIME_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -55,8 +59,9 @@ async function convertImageWithFFmpeg(
 }
 
 /**
- * Converts an image: browser-image-compression for JPG/PNG/WebP when the input is canvas-friendly;
- * otherwise FFmpeg (caller must load FFmpeg first when needed).
+ * Converts an image. In Electron, uses ffmpeg-static in the main process (no WASM).
+ * In the browser: browser-image-compression for JPG/PNG/WebP when canvas-friendly;
+ * otherwise FFmpeg.wasm (caller must load FFmpeg first when needed).
  */
 export async function convertImage(
   ffmpeg: FFmpeg,
@@ -65,6 +70,9 @@ export async function convertImage(
   compressLevel: CompressLevel = 'none',
   onProgress?: (progress: ConversionProgress) => void,
 ): Promise<ConversionResult> {
+  if (isNativeFfmpegAvailable()) {
+    return convertImageWithNativeFfmpeg(file, outputFormat, onProgress, compressLevel);
+  }
   if (canUseBrowserImagePipeline(file, outputFormat)) {
     return convertImageInBrowser(file, outputFormat, compressLevel, onProgress);
   }

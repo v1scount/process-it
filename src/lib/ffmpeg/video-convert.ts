@@ -2,6 +2,7 @@ import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import type { ConversionProgress, ConversionResult } from './types';
 import { type CompressLevel, getVideoCompressArgs, getAudioCompressArgs } from '@/lib/conversion/compress';
+import { convertVideoWithNativeFfmpeg, isNativeFfmpegVideoAvailable } from './native-ffmpeg';
 
 const MIME_TYPES: Record<string, string> = {
   mp4: 'video/mp4',
@@ -14,13 +15,7 @@ const MIME_TYPES: Record<string, string> = {
 
 const AUDIO_ONLY_FORMATS = new Set(['mp3', 'aac', 'ogg', 'flac', 'wav', 'opus', 'm4a']);
 
-/**
- * Converts a video (or audio) File to the specified output format using FFmpeg.
- * The caller is responsible for ensuring FFmpeg is already loaded.
- *
- * @param onProgress - called with ratio (0–1) and encoded time as FFmpeg reports progress.
- */
-export async function convertVideo(
+async function convertVideoWithWasm(
   ffmpeg: FFmpeg,
   file: File,
   outputFormat: string,
@@ -67,3 +62,24 @@ export async function convertVideo(
     mimeType: MIME_TYPES[outputFormat] ?? 'application/octet-stream',
   };
 }
+
+/**
+ * Converts a video (or audio) File. In Electron, uses ffmpeg-static in the main process
+ * (no WASM). In the browser, uses FFmpeg.wasm — the caller must load FFmpeg first.
+ *
+ * @param onProgress - ratio 0–1 (or -1 if duration unknown) and encoded time when available.
+ */
+export async function convertVideo(
+  ffmpeg: FFmpeg,
+  file: File,
+  outputFormat: string,
+  onProgress?: (progress: ConversionProgress) => void,
+  compressLevel: CompressLevel = 'none',
+): Promise<ConversionResult> {
+  if (isNativeFfmpegVideoAvailable()) {
+    return convertVideoWithNativeFfmpeg(file, outputFormat, onProgress, compressLevel);
+  }
+  return convertVideoWithWasm(ffmpeg, file, outputFormat, onProgress, compressLevel);
+}
+
+export { isNativeFfmpegVideoAvailable };
