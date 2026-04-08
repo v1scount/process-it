@@ -26,6 +26,7 @@ import { useMultipleConverter } from '@/hooks/use-multiple-converter';
 import { downloadAsZip, downloadFile } from '@/lib/utils/batch-download';
 import { useAppStore } from '@/store';
 import { batchFileKey, type BatchMediaKind } from '@/store/slices/conversionSlice';
+import { isNativeFfmpegAvailable } from '@/lib/ffmpeg/native-ffmpeg';
 
 export interface MultipleConverterFormProps {
   type: 'audio' | 'image' | 'video';
@@ -59,17 +60,21 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
   const [logsOpen, setLogsOpen] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (logsOpen) {
-      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [engineLogs, logsOpen]);
-
   const formats = FORMAT_OPTIONS[type];
   const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
 
   const totalBytes = useMemo(() => files.reduce((sum, f) => sum + f.size, 0), [files]);
   const isBusy = overallStatus === 'loading-ffmpeg' || overallStatus === 'converting';
+  const nativeMedia = isNativeFfmpegAvailable();
+  const showWasmEngineUi = !nativeMedia;
+  const displayEngineLogs = showWasmEngineUi ? engineLogs : [];
+  const displayEngineError = showWasmEngineUi ? engineError : null;
+
+  useEffect(() => {
+    if (logsOpen) {
+      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [displayEngineLogs, logsOpen]);
 
   const addFiles = (incoming: FileList | File[]) => {
     const list = Array.from(incoming).filter((f) => fileMatchesMediaType(f, type));
@@ -365,8 +370,12 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
               <Loader2 size={14} className="animate-spin" />
               <span>
                 {overallStatus === 'loading-ffmpeg'
-                  ? 'Loading FFmpeg engine…'
-                  : `Converting ${completedCount} of ${files.length} files…`}
+                  ? nativeMedia
+                    ? 'Preparing batch…'
+                    : 'Loading FFmpeg engine…'
+                  : nativeMedia
+                    ? `Converting ${completedCount} of ${files.length} files (native FFmpeg)…`
+                    : `Converting ${completedCount} of ${files.length} files…`}
               </span>
               <span className="ml-auto font-mono">{Math.round(overallProgress * 100)}%</span>
             </div>
@@ -376,7 +385,7 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
                 style={{ width: `${Math.round(overallProgress * 100)}%` }}
               />
             </div>
-            {overallStatus === 'loading-ffmpeg' && (
+            {overallStatus === 'loading-ffmpeg' && showWasmEngineUi && (
               <div className="rounded-lg border border-border overflow-hidden">
                 <button
                   type="button"
@@ -385,16 +394,18 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
                 >
                   <Terminal size={12} />
                   <span className="font-mono flex-1 text-left truncate">
-                    {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : 'Waiting for engine…'}
+                    {displayEngineLogs.length > 0
+                      ? displayEngineLogs[displayEngineLogs.length - 1]
+                      : 'Waiting for engine…'}
                   </span>
                   {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                 </button>
                 {logsOpen && (
                   <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
-                    {engineLogs.length === 0 ? (
+                    {displayEngineLogs.length === 0 ? (
                       <p className="text-muted-foreground italic">No logs yet…</p>
                     ) : (
-                      engineLogs.map((line, i) => (
+                      displayEngineLogs.map((line, i) => (
                         <div key={i} className="leading-relaxed">{line}</div>
                       ))
                     )}
@@ -407,12 +418,12 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
         )}
 
         {/* Engine load error shown outside the isBusy block so it persists after failure */}
-        {engineError && !isBusy && (
+        {displayEngineError && !isBusy && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 overflow-hidden">
             <div className="p-3">
               <div className="flex items-start gap-2 text-sm text-destructive">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                <span className="font-medium">FFmpeg engine failed to load</span>
+                <span className="font-medium">FFmpeg.wasm failed to load</span>
               </div>
             </div>
             <div className="rounded-lg border border-border overflow-hidden mx-3 mb-3">
@@ -423,13 +434,15 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
               >
                 <Terminal size={12} />
                 <span className="font-mono flex-1 text-left truncate">
-                  {engineLogs.length > 0 ? engineLogs[engineLogs.length - 1] : engineError}
+                  {displayEngineLogs.length > 0
+                    ? displayEngineLogs[displayEngineLogs.length - 1]
+                    : displayEngineError}
                 </span>
                 {logsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </button>
               {logsOpen && (
                 <div className="bg-black/90 text-green-400 font-mono text-xs p-3 max-h-48 overflow-y-auto space-y-0.5">
-                  {engineLogs.map((line, i) => (
+                  {displayEngineLogs.map((line, i) => (
                     <div key={i} className={line.includes('FAILED') ? 'text-red-400' : 'leading-relaxed'}>{line}</div>
                   ))}
                   <div ref={logsEndRef} />
@@ -450,7 +463,11 @@ export function MultipleConverterForm({ type }: MultipleConverterFormProps) {
           {isBusy ? (
             <>
               <Loader2 size={16} className="animate-spin" />
-              {overallStatus === 'loading-ffmpeg' ? 'Loading…' : 'Converting…'}
+              {overallStatus === 'loading-ffmpeg'
+                ? nativeMedia
+                  ? 'Preparing…'
+                  : 'Loading…'
+                : 'Converting…'}
             </>
           ) : (
             <>

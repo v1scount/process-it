@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertVideo } from '@/lib/ffmpeg/video-convert';
+import { isNativeFfmpegAvailable } from '@/lib/ffmpeg/native-ffmpeg';
 import { canUseBrowserImagePipeline, convertImage } from '@/lib/ffmpeg/image-convert';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
-import type { CompressLevel } from '@/lib/conversion/compress';
 import { useAppStore } from '@/store';
 import { batchFileKey, type BatchMediaKind } from '@/store/slices/conversionSlice';
 
@@ -68,8 +68,10 @@ export function useMultipleConverter(
 
     setBatchCancelRequested(type, false);
 
+    const useNative = isNativeFfmpegAvailable();
     const skipFfmpegLoad =
-      type === 'image' && files.every((f) => canUseBrowserImagePipeline(f, outputFormat));
+      (useNative && (type === 'image' || type === 'video' || type === 'audio')) ||
+      (type === 'image' && files.every((f) => canUseBrowserImagePipeline(f, outputFormat)));
 
     setBatchOverallStatus(type, skipFfmpegLoad ? 'converting' : 'loading-ffmpeg');
 

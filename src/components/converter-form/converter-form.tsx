@@ -24,6 +24,9 @@ import {
   formatBytes,
 } from './utils';
 
+/** Native `ffmpeg-static` in Electron vs FFmpeg.wasm / browser APIs in the web build. */
+export type MediaConversionBackend = 'wasm' | 'native';
+
 interface ConverterFormProps {
   type: 'audio' | 'image' | 'video';
   onConvert: (file: File, outputFormat: string, compressLevel: CompressLevel) => void;
@@ -35,6 +38,8 @@ interface ConverterFormProps {
   onReset: () => void;
   engineLogs?: string[];
   engineError?: string | null;
+  /** When `native`, WASM load logs/errors are hidden (desktop uses bundled FFmpeg). */
+  mediaConversionBackend?: MediaConversionBackend;
 }
 
 export function ConverterForm({
@@ -48,6 +53,7 @@ export function ConverterForm({
   onReset,
   engineLogs = [],
   engineError,
+  mediaConversionBackend = 'wasm',
 }: ConverterFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [outputFormat, setOutputFormat] = useState<string>('');
@@ -66,6 +72,17 @@ export function ConverterForm({
   const formats = FORMAT_OPTIONS[type];
   const typeLabel = type.charAt(0).toUpperCase() + type.slice(1);
   const isBusy = status === 'loading-ffmpeg' || status === 'converting';
+  const usesNativeMedia =
+    (type === 'video' || type === 'audio') && mediaConversionBackend === 'native';
+  const showWasmEngineUi = !usesNativeMedia;
+  const statusLabel =
+    status === 'loading-ffmpeg' && usesNativeMedia
+      ? 'Preparing conversion…'
+      : status === 'converting' && usesNativeMedia
+        ? 'Converting with native FFmpeg…'
+        : status
+          ? (STATUS_LABELS[status] ?? '')
+          : '';
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -264,7 +281,7 @@ export function ConverterForm({
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 size={14} className="animate-spin" />
-              <span>{STATUS_LABELS[status]}</span>
+              <span>{statusLabel}</span>
               {progressPercent !== null && (
                 <span className="ml-auto font-mono">{progressPercent}%</span>
               )}
@@ -275,7 +292,7 @@ export function ConverterForm({
                 style={{ width: progressPercent !== null ? `${progressPercent}%` : '100%' }}
               />
             </div>
-            {status === 'loading-ffmpeg' && (
+            {status === 'loading-ffmpeg' && showWasmEngineUi && (
               <div className="rounded-lg border border-border overflow-hidden">
                 <button
                   type="button"
@@ -305,13 +322,13 @@ export function ConverterForm({
           </div>
         )}
 
-        {/* Engine load error */}
-        {engineError && (
+        {/* Engine load error (WASM only; native desktop path does not load ffmpeg.wasm for video/audio) */}
+        {engineError && showWasmEngineUi && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/10 overflow-hidden">
             <div className="p-3 space-y-1">
               <div className="flex items-start gap-2 text-sm text-destructive">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                <span className="font-medium">FFmpeg engine failed to load</span>
+                <span className="font-medium">FFmpeg.wasm failed to load</span>
               </div>
             </div>
             <div className="rounded-lg border border-border overflow-hidden mx-3 mb-3">

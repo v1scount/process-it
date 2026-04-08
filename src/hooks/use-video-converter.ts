@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { convertVideo } from '@/lib/ffmpeg/video-convert';
+import { isNativeFfmpegVideoAvailable } from '@/lib/ffmpeg/native-ffmpeg';
 import type { ConversionProgress, ConversionResult, ConversionStatus } from '@/lib/ffmpeg/types';
 import type { CompressLevel } from '@/lib/conversion/compress';
 import { useAppStore } from '@/store';
@@ -31,21 +32,25 @@ export function useVideoConverter(
 
   const convert = useCallback(
     async (file: File, outputFormat: string, compressLevel: CompressLevel = 'none') => {
+      const useNative = isNativeFfmpegVideoAvailable();
+
       patchSingle('video', {
         result: null,
         error: null,
         progress: { ratio: 0 },
-        status: 'loading-ffmpeg',
+        status: useNative ? 'converting' : 'loading-ffmpeg',
       });
 
-      try {
-        await load();
-      } catch {
-        patchSingle('video', { error: 'Failed to load FFmpeg', status: 'error' });
-        return;
-      }
+      if (!useNative) {
+        try {
+          await load();
+        } catch {
+          patchSingle('video', { error: 'Failed to load FFmpeg', status: 'error' });
+          return;
+        }
 
-      patchSingle('video', { status: 'converting' });
+        patchSingle('video', { status: 'converting' });
+      }
 
       try {
         const converted = await convertVideo(ffmpeg, file, outputFormat, (p) => {

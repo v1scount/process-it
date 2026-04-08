@@ -1,1 +1,1 @@
-require(`electron`).contextBridge.exposeInMainWorld(`electronAPI`,{platform:process.platform,isElectron:!0});
+let e=require(`electron`);e.contextBridge.exposeInMainWorld(`electronAPI`,{platform:process.platform,isElectron:!0,convertVideoWithFfmpeg:t=>e.ipcRenderer.invoke(`ffmpeg:convert`,t),onFfmpegProgress:t=>{let n=(e,n)=>t(n);return e.ipcRenderer.on(`ffmpeg:progress`,n),()=>{e.ipcRenderer.removeListener(`ffmpeg:progress`,n)}}});
